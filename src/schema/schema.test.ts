@@ -193,6 +193,8 @@ describe('registro de metadata', () => {
     expect(crm?.sheet).toBe('Gestion Clientes')
     expect(crm?.permissionView).toBe('Gestion Clientes')
     expect(crm?.defaultView).toBe('table')
+    expect(crm?.disabledViews ?? []).not.toContain('calendar')
+    expect(tableDefinitions.find((table) => table.name === 'CLIENTES')?.disabledViews).toContain('calendar')
     expect(crm?.label).toBe('ID_CRM')
     expect(crm?.legacyBusinessKey).toBe('ID_CRM')
     expect(crm?.columns.find((column) => column.name === 'ID_CRM')).toMatchObject({

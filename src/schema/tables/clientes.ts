@@ -11,6 +11,8 @@ export const clientesTable = defineTable({
   icon: 'Building2',
   description: 'Padrón de clientes y contactos.',
   defaultView: 'card',
+  // La agenda de clientes vive en Seguimiento Clientes.
+  disabledViews: ['calendar'],
   columns: [
     { name: 'ID CLIENTE', type: 'Text', labelColumn: true, required: true },
     { name: 'RAZON SOCIAL', type: 'Text' },
