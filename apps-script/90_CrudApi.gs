@@ -27,6 +27,9 @@ function createApiRow_(user, schemaTable, submittedValues, mutationId) {
   if (schemaTable.name === 'CLIENTES' || schemaTable.name === 'Gestion Clientes') {
     ensureCrmLifecycleStorage_(openConfiguredSpreadsheet_(), false);
   }
+  if (schemaTable.name === 'CLIENTES') {
+    ensureClientCommentStorage_(openConfiguredSpreadsheet_());
+  }
 
   return runIdempotentApiMutation_(mutationId, function () {
     var spreadsheet = openConfiguredSpreadsheet_();
@@ -116,6 +119,9 @@ function updateApiRow_(
   }
   if (schemaTable.name === 'CLIENTES' || schemaTable.name === 'Gestion Clientes') {
     ensureCrmLifecycleStorage_(openConfiguredSpreadsheet_(), false);
+  }
+  if (schemaTable.name === 'CLIENTES') {
+    ensureClientCommentStorage_(openConfiguredSpreadsheet_());
   }
 
   if (!isUuid_(rowUuid)) {
@@ -223,7 +229,7 @@ function normalizeApiRecordVersion_(value) {
 }
 
 function isApiCrmCommentOnlyMutation_(schemaTable, submittedChanges) {
-  if (schemaTable.name !== 'Gestion Clientes' ||
+  if ((schemaTable.name !== 'Gestion Clientes' && schemaTable.name !== 'CLIENTES') ||
       !submittedChanges || typeof submittedChanges !== 'object') {
     return false;
   }
@@ -434,6 +440,16 @@ function applyApiRoleRules_(schemaTable, record) {
 }
 
 function applyCrmContactCompatibility_(schemaTable, record, currentRecord, isCreate, now, user) {
+  if (schemaTable.name === 'CLIENTES') {
+    // Mismo historial acumulativo que Seguimiento Clientes: nunca se reemplaza.
+    record.Comentarios = appendCrmCommentHistory_(
+      currentRecord && currentRecord.Comentarios,
+      record.Comentarios,
+      now,
+      crmLifecycleUserLabel_(user)
+    );
+    return;
+  }
   if (schemaTable.name !== 'Gestion Clientes') return;
 
   var userLabel = crmLifecycleUserLabel_(user);
@@ -1423,6 +1439,7 @@ function formatApiCrmId_(sequence) {
 }
 
 function diagnosticarConsecutivoCrm() {
+  assertOwner_();
   var spreadsheet = openConfiguredSpreadsheet_();
   var schemaTable = requireApiTable_('Gestion Clientes');
   var sheet = requireApiSheet_(spreadsheet, schemaTable);

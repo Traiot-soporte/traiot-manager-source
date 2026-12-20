@@ -1,11 +1,13 @@
 import { getTableDefinition, tableDefinitions } from '@/schema'
 import type { FormulaContext, RowData, TableSummary, UserContext } from '@/schema'
 import { mockRows } from '@/data/mock-data'
-import { appendCrmCommentHistory } from '@/lib/crm-comments'
+import { appendCrmCommentHistory, hasCrmCommentHistory } from '@/lib/crm-comments'
+import { isTaskChannel } from '@/views/communication-utils'
 import type {
   AuthAdminStatus,
   AuthSecurityUser,
   AuthStatus,
+  CalendarCommunication,
   ChangePasswordInput,
   CompanyMeeting,
   CreateCompanyMeetingInput,
@@ -205,6 +207,23 @@ export class MockRepository implements Repository {
       .sort((left, right) => left.scheduledAt.localeCompare(right.scheduledAt))
   }
 
+  async listCalendarCommunications(): Promise<readonly CalendarCommunication[]> {
+    return [...this.#communications.values()]
+      .filter((item) => item.status !== 'CANCELADO' && item.entityTable !== 'Reuniones')
+      .sort((left, right) => left.scheduledAt.localeCompare(right.scheduledAt))
+      .map((item) => ({
+        communicationUuid: item.communicationUuid,
+        entityTable: item.entityTable,
+        entityUuid: item.entityUuid,
+        entityTitle: item.entityTitle,
+        channel: item.channel,
+        scheduledAt: item.scheduledAt,
+        status: item.status,
+        ownerUuid: mockUser.userUuid ?? '',
+        ownerName: mockUser.name ?? mockUser.email,
+      }))
+  }
+
   async createCommunication(input: CreateCommunicationInput): Promise<ScheduledCommunication> {
     const communicationUuid = this.#createUuid()
     const record: ScheduledCommunication = {
@@ -232,7 +251,7 @@ export class MockRepository implements Repository {
     if (!current) throw new Error('No se encontrÃ³ la comunicaciÃ³n programada.')
     const normalizedReason = cancellationReason?.trim() ?? ''
     if (['ENVIADO', 'REALIZADO', 'CANCELADO'].includes(current.status)) throw new Error('La comunicación ya está cerrada.')
-    const task = current.channel === 'LLAMADA' || current.channel === 'VISITA'
+    const task = isTaskChannel(current.channel)
     if ((status === 'ENVIADO' && task) || (status === 'REALIZADO' && !task)) throw new Error('Estado incompatible con la actividad.')
     if (status === 'CANCELADO' && !normalizedReason) {
       throw new Error('Captura el motivo de la cancelaciÃ³n.')
@@ -391,7 +410,7 @@ export class MockRepository implements Repository {
     const submitted = copyRow(input.values)
     const now = this.#now()
     if (input.table === 'ALMACEN') submitted['No. Item'] = this.#nextWarehouseItem()
-    if (input.table === 'Gestion Clientes') {
+    if (hasCrmCommentHistory(input.table)) {
       submitted.Comentarios = appendCrmCommentHistory(
         '',
         submitted.Comentarios,
@@ -431,7 +450,7 @@ export class MockRepository implements Repository {
 
     const changes = copyRow(input.changes)
     const now = this.#now()
-    if (input.table === 'Gestion Clientes') {
+    if (hasCrmCommentHistory(input.table)) {
       changes.Comentarios = appendCrmCommentHistory(
         current.Comentarios,
         changes.Comentarios,

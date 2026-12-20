@@ -50,6 +50,14 @@ export const clientesTable = defineTable({
       section: 'Ciclo comercial',
     },
     {
+      name: 'Comentarios',
+      label: 'COMENTARIOS',
+      type: 'LongText',
+      origin: 'migration',
+      section: 'Comentarios',
+      description: 'Bitácora acumulativa con fecha, hora de CDMX y usuario responsable.',
+    },
+    {
       name: 'Related PEDIDOSs',
       type: 'List',
       virtual: true,

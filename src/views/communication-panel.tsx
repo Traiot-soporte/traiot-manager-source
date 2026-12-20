@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CalendarClock, Mail, MapPin, Phone, Send } from 'lucide-react'
+import { CalendarClock, ListChecks, Mail, MapPin, Phone, Send } from 'lucide-react'
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
 
 import { WhatsAppIcon } from '@/components/whatsapp-icon'
@@ -12,7 +12,7 @@ import {
   defaultCommunicationSubject,
   resolveCommunicationTarget,
 } from '@/views/communication-target'
-import { callHref, emailHref, visitHref, whatsappHref } from '@/views/communication-utils'
+import { callHref, emailHref, isTaskChannel, visitHref, whatsappHref } from '@/views/communication-utils'
 import { getRowTitle } from '@/views/view-utils'
 import type { TableDef } from '@/schema'
 
@@ -60,6 +60,7 @@ export function CommunicationPanel({ row, table }: { readonly row: RowData; read
           {quickEmail && <a className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-brand-200 bg-brand-50 px-4 text-sm font-black text-brand-700 transition hover:bg-brand-100" href={quickEmail}><Mail className="size-5" /> CORREO</a>}
           <button className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-brand-200 px-4 text-sm font-black text-brand-700" onClick={() => { setInitialChannel('LLAMADA'); setFormOpen(true) }} type="button"><Phone className="size-5" /> LLAMADA</button>
           <button className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-brand-200 px-4 text-sm font-black text-brand-700" onClick={() => { setInitialChannel('VISITA'); setFormOpen(true) }} type="button"><MapPin className="size-5" /> VISITA</button>
+          <button className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-brand-200 px-4 text-sm font-black text-brand-700" onClick={() => { setInitialChannel('SEGUIMIENTO'); setFormOpen(true) }} type="button"><ListChecks className="size-5" /> SEGUIMIENTO</button>
           <button className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-ink-950 px-4 text-sm font-black text-white hover:bg-ink-900" onClick={() => { setInitialChannel(undefined); setFormOpen((current) => !current) }} type="button"><CalendarClock className="size-5" /> PROGRAMAR</button>
         </div>
       </div>
@@ -76,7 +77,10 @@ export function CommunicationPanel({ row, table }: { readonly row: RowData; read
           initialSubject={defaultSubject}
           onCreated={async () => {
             setFormOpen(false)
-            await queryClient.invalidateQueries({ queryKey: ['communications'] })
+            await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['communications'] }),
+        queryClient.invalidateQueries({ queryKey: ['calendar-communications'] }),
+      ])
           }}
           phone={target.phone}
           recipientName={target.contactName || target.title}
@@ -87,7 +91,7 @@ export function CommunicationPanel({ row, table }: { readonly row: RowData; read
         <h3 className="mb-3 text-sm font-black text-ink-950">Historial programado</h3>
         {communications.isPending
           ? <p className="text-sm font-semibold text-ink-800/45">Consultando comunicaciones…</p>
-          : <CommunicationList communications={entityCommunications} compact referenceTime={communications.dataUpdatedAt} />}
+          : <CommunicationList communications={[...entityCommunications].sort((left, right) => right.scheduledAt.localeCompare(left.scheduledAt))} compact referenceTime={communications.dataUpdatedAt} />}
       </div>
     </section>
   )
@@ -123,14 +127,16 @@ export function CommunicationForm({
     WHATSAPP: phone,
     LLAMADA: phone,
     VISITA: '',
+    SEGUIMIENTO: '',
   })
   const [subject, setSubject] = useState(initialSubject)
   const [message, setMessage] = useState(initialMessage)
   const [taskMessage, setTaskMessage] = useState('')
   const [scheduledAt, setScheduledAt] = useState(defaultLocalDateTime())
   const recipient = recipients[channel]
-  const task = channel === 'LLAMADA' || channel === 'VISITA'
-  const validRecipient = Boolean(channel === 'WHATSAPP' ? whatsappHref(recipient)
+  const task = isTaskChannel(channel)
+  const followUp = channel === 'SEGUIMIENTO'
+  const validRecipient = followUp || Boolean(channel === 'WHATSAPP' ? whatsappHref(recipient)
     : channel === 'LLAMADA' ? callHref(recipient)
       : channel === 'VISITA' ? visitHref(recipient) : emailHref(recipient))
   const content = task ? taskMessage : message
@@ -140,7 +146,7 @@ export function CommunicationForm({
       entityUuid,
       entityTitle,
       channel,
-      recipient,
+      recipient: followUp ? '' : recipient,
       recipientName,
       subject: channel === 'EMAIL' ? subject : '',
       message: content,
@@ -163,12 +169,13 @@ export function CommunicationForm({
             <ChannelButton active={channel === 'EMAIL'} icon={<Mail className="size-5" />} label="Correo" onClick={() => setChannel('EMAIL')} tone="email" />
             <ChannelButton active={channel === 'LLAMADA'} icon={<Phone className="size-5" />} label="Llamada" onClick={() => setChannel('LLAMADA')} tone="email" />
             <ChannelButton active={channel === 'VISITA'} icon={<MapPin className="size-5" />} label="Visita" onClick={() => setChannel('VISITA')} tone="email" />
+            <ChannelButton active={channel === 'SEGUIMIENTO'} icon={<ListChecks className="size-5" />} label="Seguimiento" onClick={() => setChannel('SEGUIMIENTO')} tone="email" />
           </div>
         </div>
         <label className="text-xs font-black text-ink-950">FECHA Y HORA
           <input className="mt-2 min-h-12 w-full rounded-xl border border-black/10 bg-white px-4 text-sm font-bold outline-none focus:border-brand-500" min={minimumLocalDateTime()} onChange={(event) => setScheduledAt(event.target.value)} required type="datetime-local" value={scheduledAt} />
         </label>
-        <label className="text-xs font-black text-ink-950">{channel === 'VISITA' ? 'DIRECCIÓN COMPLETA O LIGA DE UBICACIÓN' : channel === 'LLAMADA' ? 'TELÉFONO A MARCAR' : 'DESTINATARIO'}
+        {!followUp && <label className="text-xs font-black text-ink-950">{channel === 'VISITA' ? 'DIRECCIÓN COMPLETA O LIGA DE UBICACIÓN' : channel === 'LLAMADA' ? 'TELÉFONO A MARCAR' : 'DESTINATARIO'}
           <input
             aria-invalid={!validRecipient}
             className="mt-2 min-h-12 w-full rounded-xl border border-black/10 bg-white px-4 text-sm font-bold outline-none focus:border-brand-500 aria-invalid:border-red-300 aria-invalid:ring-2 aria-invalid:ring-red-100"
@@ -183,16 +190,16 @@ export function CommunicationForm({
           {channel === 'VISITA' && validRecipient && <a className="mt-2 block text-sm underline" href={visitHref(recipient)} rel="noopener noreferrer" target="_blank">Ver ubicación antes de guardar</a>}
           {channel === 'LLAMADA' && <span className="mt-2 block text-xs font-medium normal-case">Abrirá el marcador del celular o la app de llamadas configurada en tu PC. Si no tienes una, podrás copiar el número.</span>}
           <span className="mt-1 block text-[10px] font-semibold normal-case text-ink-800/40">Puedes reemplazarlo solo para esta programación; el registro del cliente no se modifica.</span>
-        </label>
+        </label>}
         {channel === 'EMAIL' && <label className="text-xs font-black text-ink-950">ASUNTO
           <input className="mt-2 min-h-12 w-full rounded-xl border border-black/10 bg-white px-4 text-sm font-bold outline-none focus:border-brand-500" maxLength={180} onChange={(event) => setSubject(event.target.value)} required value={subject} />
         </label>}
-        <label className="text-xs font-black text-ink-950 lg:col-span-2">{task ? 'OBJETIVO Y DETALLES DE LA ACTIVIDAD' : 'MENSAJE'}
+        <label className="text-xs font-black text-ink-950 lg:col-span-2">{followUp ? 'QUÉ SEGUIMIENTO SE DEBE DAR' : task ? 'OBJETIVO Y DETALLES DE LA ACTIVIDAD' : 'MENSAJE'}
           <textarea className="mt-2 min-h-32 w-full resize-y rounded-xl border border-black/10 bg-white p-4 text-sm font-medium leading-relaxed outline-none focus:border-brand-500" maxLength={3000} onChange={(event) => task ? setTaskMessage(event.target.value) : setMessage(event.target.value)} required value={content} />
         </label>
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs font-semibold text-ink-800/50">{task ? 'Abrir el marcador o la ubicación no completa la tarea. Confirma cuando la hayas realizado.' : 'Al llegar la hora, abrirás el mensaje preparado y confirmarás el envío.'}</p>
+        <p className="text-xs font-semibold text-ink-800/50">{followUp ? 'Te recordaremos el seguimiento a la hora indicada. Confirma cuando lo hayas realizado.' : task ? 'Abrir el marcador o la ubicación no completa la tarea. Confirma cuando la hayas realizado.' : 'Al llegar la hora, abrirás el mensaje preparado y confirmarás el envío.'}</p>
         <button className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-ink-950 px-5 text-sm font-black text-white disabled:opacity-50" disabled={create.isPending || !validRecipient} type="submit"><Send className="size-4" />{create.isPending ? 'GUARDANDO…' : 'GUARDAR PROGRAMACIÓN'}</button>
       </div>
       {create.isError && <p className="mt-3 rounded-xl bg-red-50 p-3 text-xs font-bold text-red-700">{create.error instanceof Error ? create.error.message : 'No fue posible guardar la programación.'}</p>}

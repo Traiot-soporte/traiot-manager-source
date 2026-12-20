@@ -10,6 +10,7 @@ import type { CellValue, FormulaContext, RowData, TableDef, UserContext } from '
 import { CrmCommentHistory } from '@/views/crm-comment-history'
 import { getDisplayColumns } from '@/views/view-utils'
 import { useUnsavedChangesPrompt } from '@/lib/use-unsaved-changes-prompt'
+import { hasCrmCommentHistory } from '@/lib/crm-comments'
 
 interface FormViewProps {
   readonly table: TableDef
@@ -23,7 +24,7 @@ interface FormViewProps {
 const wideFieldTypes = new Set(['LongText', 'Address', 'EnumList', 'Image', 'Signature'])
 
 function isPersistedCrmContact(table: TableDef, row: RowData | undefined): boolean {
-  return table.name === 'Gestion Clientes' && typeof row?._uuid === 'string' && row._uuid !== ''
+  return hasCrmCommentHistory(table.name) && typeof row?._uuid === 'string' && row._uuid !== ''
 }
 
 function prepareFormDefaults(table: TableDef, initialRow: RowData | undefined, context: FormulaContext) {

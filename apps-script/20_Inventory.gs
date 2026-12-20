@@ -164,6 +164,7 @@ function normalizeName_(value) {
  * Funcion manual para autorizar Drive/Sheets y revisar el inventario en Logs.
  */
 function diagnosticarCarpeta() {
+  assertOwner_();
   var inventory = buildDriveInventory_();
   console.log(JSON.stringify(inventory, null, 2));
   return inventory;

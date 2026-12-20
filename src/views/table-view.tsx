@@ -7,12 +7,13 @@ import { RowCrmCommentButton } from '@/views/crm-comment-actions'
 import { RowCommunicationScheduler } from '@/views/row-communication-scheduler'
 import { useClientDeletion } from '@/views/use-client-deletion'
 import { getRowTitle, getTableViewColumns } from '@/views/view-utils'
+import { hasCrmCommentHistory } from '@/lib/crm-comments'
 
 export function TableView({ basePath, rows, table }: CollectionViewProps) {
   const columns = getTableViewColumns(table)
   const deletion = useClientDeletion(table.name)
   const communicationsAvailable = table.name === 'CLIENTES' || table.name === 'Gestion Clientes'
-  const crmCommentsAvailable = table.name === 'Gestion Clientes'
+  const crmCommentsAvailable = hasCrmCommentHistory(table.name)
   const isWarehouse = table.name === 'ALMACEN'
   const tableClassName = table.name === 'Gestion Clientes'
     ? 'w-full min-w-[1180px] border-separate border-spacing-0 text-left'
@@ -59,7 +60,7 @@ export function TableView({ basePath, rows, table }: CollectionViewProps) {
                 <td className="sticky right-0 z-20 bg-white px-2 py-2 shadow-[-8px_0_16px_-16px_rgba(0,0,0,0.45)]">
                   <div className="flex items-center justify-end gap-1">
                     {communicationsAvailable && <RowCommunicationScheduler row={row} table={table} />}
-                    {crmCommentsAvailable && <RowCrmCommentButton row={row} />}
+                    {crmCommentsAvailable && <RowCrmCommentButton row={row} table={table.name} />}
                     {deletion.available && (
                       <button
                         aria-label={'Eliminar ' + getRowTitle(table, row)}

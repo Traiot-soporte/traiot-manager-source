@@ -1,5 +1,10 @@
 const crmTimeZone = 'America/Mexico_City'
 
+/** Tablas cuyo campo Comentarios es una bitácora acumulativa. */
+export function hasCrmCommentHistory(tableName: string): tableName is 'CLIENTES' | 'Gestion Clientes' {
+  return tableName === 'CLIENTES' || tableName === 'Gestion Clientes'
+}
+
 export interface CrmCommentEntry {
   readonly author?: string
   readonly body: string

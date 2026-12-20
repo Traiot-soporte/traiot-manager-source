@@ -2,6 +2,7 @@ import type { RowData, TableDef } from '@/schema'
 import { CellDisplay } from '@/views/cell-display'
 import { DeviceSalesDetail } from '@/views/device-sales-detail'
 import { getDisplayColumns } from '@/views/view-utils'
+import { hasCrmCommentHistory } from '@/lib/crm-comments'
 
 interface DetailViewProps {
   readonly row: RowData
@@ -14,7 +15,7 @@ export function DetailView({ row, table }: DetailViewProps) {
   }
 
   const columns = getDisplayColumns(table)
-    .filter((column) => table.name !== 'Gestion Clientes' || column.name !== 'Comentarios')
+    .filter((column) => !hasCrmCommentHistory(table.name) || column.name !== 'Comentarios')
   const sections = [...new Set(columns.map((column) => column.section ?? 'Información general'))]
 
   return (

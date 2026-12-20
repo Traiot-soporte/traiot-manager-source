@@ -1,13 +1,16 @@
 import { useQuery } from '@tanstack/react-query'
-import { Building2, ChevronLeft, ChevronRight, UserRound, Video } from 'lucide-react'
+import { Building2, CalendarDays, ChevronLeft, ChevronRight, UserRound, Video } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 
+import { CommunicationChannelIcon } from '@/components/communication-channel-icon'
 import { useRepository } from '@/data/use-repository'
-import type { CompanyMeeting } from '@/data/repository'
+import type { CalendarCommunication, CompanyMeeting } from '@/data/repository'
 import { cn } from '@/lib/utils'
 import type { RowData } from '@/schema'
 import { crmResponsibles } from '@/schema/catalogs'
+import { communicationChannelLabel, communicationProfilePath } from '@/views/communication-utils'
+import { groupCalendarItemsByDay, mexicoDateKey, type CalendarDayItem } from '@/views/crm-calendar-items'
 import type { CollectionViewProps } from '@/views/types'
 
 type CalendarScope = 'personal' | 'company'
@@ -39,19 +42,56 @@ export function CrmCalendarView({ basePath, rows }: CollectionViewProps) {
   })
   const [scope, setScope] = useState<CalendarScope>('personal')
   const [month, setMonth] = useState(() => mexicoCurrentMonth())
+  const [selectedDay, setSelectedDay] = useState(() => mexicoDateKey(new Date()))
   const currentUserUuid = currentUser.data?.userUuid ?? ''
+  const myActivities = useQuery({
+    queryKey: ['communications'],
+    queryFn: () => repository.listCommunications(),
+    refetchInterval: 60_000,
+    staleTime: 0,
+  })
+  const teamActivities = useQuery({
+    queryKey: ['calendar-communications'],
+    queryFn: () => repository.listCalendarCommunications(),
+    enabled: scope === 'company',
+    refetchInterval: 60_000,
+    staleTime: 30_000,
+  })
+  const activities = useMemo<readonly CalendarCommunication[]>(
+    () => scope === 'company'
+      ? teamActivities.data ?? []
+      : (myActivities.data ?? [])
+        .filter((item) => item.status !== 'CANCELADO' && item.entityTable !== 'Reuniones')
+        .map((item) => ({
+          communicationUuid: item.communicationUuid,
+          entityTable: item.entityTable,
+          entityUuid: item.entityUuid,
+          entityTitle: item.entityTitle,
+          channel: item.channel,
+          scheduledAt: item.scheduledAt,
+          status: item.status,
+          ownerUuid: currentUserUuid,
+          ownerName: currentUser.data?.name ?? '',
+        })),
+    [currentUser.data?.name, currentUserUuid, myActivities.data, scope, teamActivities.data],
+  )
   const visibleRows = useMemo(
     () => scope === 'company'
       ? rows.filter((row) => calendarScope(row) === 'Empresarial')
       : rows.filter((row) => calendarScope(row) === 'Personal' && row._calendarOwnerUuid === currentUserUuid),
     [currentUserUuid, rows, scope],
   )
-  const eventsByDay = useMemo(() => groupEventsByDay(visibleRows), [visibleRows])
   const companyMeetings = useMemo(
     () => scope === 'company' ? meetings.data ?? [] : [],
     [meetings.data, scope],
   )
-  const meetingsByDay = useMemo(() => groupMeetingsByDay(companyMeetings), [companyMeetings])
+  const itemsByDay = useMemo(
+    () => groupCalendarItemsByDay(visibleRows, companyMeetings, activities),
+    [activities, companyMeetings, visibleRows],
+  )
+  const referenceTime = scope === 'company' ? teamActivities.dataUpdatedAt : myActivities.dataUpdatedAt
+  const visibleCount = visibleRows.length + companyMeetings.length + activities.length
+  const selectedItems = itemsByDay.get(selectedDay) ?? []
   const calendarDays = buildMonthCells(month)
   const today = mexicoDateKey(new Date())
   const responsibles = useMemo(() => uniqueResponsibles(visibleRows), [visibleRows])
@@ -83,7 +123,7 @@ export function CrmCalendarView({ basePath, rows }: CollectionViewProps) {
             <button aria-label="Mes siguiente" className="grid size-10 place-items-center rounded-xl border border-black/5 hover:bg-brand-50" onClick={() => moveMonth(1)} type="button"><ChevronRight className="size-4" /></button>
             <button className="ml-1 min-h-10 rounded-xl px-3 text-xs font-black text-brand-700 hover:bg-brand-50" onClick={() => setMonth(mexicoCurrentMonth())} type="button">HOY</button>
           </div>
-          <span className="text-xs font-bold text-ink-800/45">{visibleRows.length + companyMeetings.length} evento{visibleRows.length + companyMeetings.length === 1 ? '' : 's'} visibles</span>
+          <span className="text-xs font-bold text-ink-800/45">{visibleCount} evento{visibleCount === 1 ? '' : 's'} visibles</span>
         </div>
 
         <div className="overflow-x-auto">
@@ -94,20 +134,16 @@ export function CrmCalendarView({ basePath, rows }: CollectionViewProps) {
             <div className="grid grid-cols-7">
               {calendarDays.map((day, index) => {
                 if (!day) return <div className="min-h-32 border-b border-r border-black/5 bg-black/[0.015]" key={'blank-' + index} />
-                const dayEvents = eventsByDay.get(day.key) ?? []
-                const dayMeetings = meetingsByDay.get(day.key) ?? []
-                const totalEvents = dayEvents.length + dayMeetings.length
-                const crmLimit = Math.max(0, 3 - dayMeetings.length)
+                const dayItems = itemsByDay.get(day.key) ?? []
                 return (
-                  <div className={cn('min-h-32 border-b border-r border-black/5 p-2', day.key === today && 'bg-brand-50/60')} key={day.key}>
-                    <div className="mb-2 flex items-center justify-between">
+                  <div className={cn('min-h-32 border-b border-r border-black/5 p-2', day.key === today && 'bg-brand-50/60', day.key === selectedDay && 'ring-2 ring-inset ring-brand-400')} key={day.key}>
+                    <button aria-label={'Ver agenda del día ' + day.number} className="mb-2 flex w-full items-center justify-between rounded-lg hover:bg-black/5" onClick={() => setSelectedDay(day.key)} type="button">
                       <span className={cn('grid size-7 place-items-center rounded-full text-xs font-black', day.key === today ? 'bg-brand-500 text-[#191919]' : 'text-ink-800/55')}>{day.number}</span>
-                      {totalEvents > 0 && <span className="text-[10px] font-black text-ink-800/30">{totalEvents}</span>}
-                    </div>
+                      {dayItems.length > 0 && <span className="pr-1 text-[10px] font-black text-ink-800/30">{dayItems.length}</span>}
+                    </button>
                     <div className="space-y-1.5">
-                      {dayMeetings.slice(0, 3).map((meeting) => <MeetingCalendarEvent key={meeting.meetingUuid} meeting={meeting} />)}
-                      {dayEvents.slice(0, crmLimit).map((row) => <CalendarEvent basePath={basePath} colorByResponsible={colorByResponsible} key={String(row._uuid)} row={row} />)}
-                      {totalEvents > 3 && <p className="px-1 text-[10px] font-black text-brand-700">+{totalEvents - 3} más</p>}
+                      {dayItems.slice(0, 3).map((item) => <CalendarItem basePath={basePath} colorByResponsible={colorByResponsible} item={item} key={item.key} referenceTime={referenceTime} showOwner={scope === 'company'} />)}
+                      {dayItems.length > 3 && <button className="px-1 text-[10px] font-black text-brand-700 hover:underline" onClick={() => setSelectedDay(day.key)} type="button">+{dayItems.length - 3} más</button>}
                     </div>
                   </div>
                 )
@@ -117,11 +153,28 @@ export function CrmCalendarView({ basePath, rows }: CollectionViewProps) {
         </div>
       </section>
 
+      <section className="rounded-2xl border border-black/5 bg-white p-4 shadow-sm">
+        <div className="mb-3 flex items-center gap-2">
+          <CalendarDays className="size-4 text-brand-600" />
+          <h3 className="text-sm font-black text-ink-950">Agenda del {formatDayTitle(selectedDay)}</h3>
+          <span className="rounded-full bg-black/5 px-2 py-0.5 text-[10px] font-black text-ink-800/55">{selectedItems.length}</span>
+        </div>
+        {selectedItems.length === 0
+          ? <p className="text-sm font-semibold text-ink-800/45">Sin actividades para este día.</p>
+          : <ol className="space-y-2">
+            {selectedItems.map((item) => <li key={item.key}><CalendarItem basePath={basePath} colorByResponsible={colorByResponsible} detailed item={item} referenceTime={referenceTime} showOwner={scope === 'company'} /></li>)}
+          </ol>}
+      </section>
+
+      {scope === 'company' && teamActivities.isError && (
+        <p className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-bold text-red-700">No fue posible consultar las actividades del equipo.</p>
+      )}
+
       {scope === 'company' && meetings.isError && (
         <p className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-bold text-red-700">No fue posible consultar las reuniones empresariales.</p>
       )}
 
-      {scope === 'personal' && !currentUser.isPending && visibleRows.length === 0 && (
+      {scope === 'personal' && !currentUser.isPending && visibleRows.length === 0 && activities.length === 0 && (
         <p className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-bold text-amber-900">Tu calendario personal no tiene eventos registrados.</p>
       )}
 
@@ -136,10 +189,42 @@ export function CrmCalendarView({ basePath, rows }: CollectionViewProps) {
   )
 }
 
-function MeetingCalendarEvent({ meeting }: { readonly meeting: CompanyMeeting }) {
+function CalendarItem({ basePath, colorByResponsible, detailed = false, item, referenceTime, showOwner }: {
+  readonly basePath: string
+  readonly colorByResponsible: ReadonlyMap<string, ResponsibleColor>
+  readonly detailed?: boolean
+  readonly item: CalendarDayItem
+  readonly referenceTime: number
+  readonly showOwner: boolean
+}) {
+  if (item.kind === 'meeting') return <MeetingCalendarEvent detailed={detailed} meeting={item.meeting} />
+  if (item.kind === 'activity') return <ActivityCalendarEvent activity={item.activity} detailed={detailed} referenceTime={referenceTime} showOwner={showOwner} />
+  return <CalendarEvent basePath={basePath} colorByResponsible={colorByResponsible} detailed={detailed} row={item.row} />
+}
+
+function ActivityCalendarEvent({ activity, detailed, referenceTime, showOwner }: { readonly activity: CalendarCommunication; readonly detailed: boolean; readonly referenceTime: number; readonly showOwner: boolean }) {
+  const done = activity.status === 'REALIZADO' || activity.status === 'ENVIADO'
+  const overdue = !done && referenceTime > 0 && new Date(activity.scheduledAt).getTime() < referenceTime
+  const path = communicationProfilePath(activity)
+  const className = cn(
+    'block rounded-md border-l-[3px] px-2 py-1.5 font-black transition hover:brightness-95',
+    detailed ? 'text-xs leading-5' : 'text-[10px] leading-4',
+    done ? 'border-emerald-500 bg-emerald-50 text-emerald-900' : overdue ? 'border-red-500 bg-red-50 text-red-900' : 'border-amber-500 bg-amber-50 text-amber-900',
+  )
+  const content = <>
+    <span className="flex items-center gap-1 truncate"><CommunicationChannelIcon channel={activity.channel} className="size-3 shrink-0" /> {formatMeetingTime(activity.scheduledAt)} · {communicationChannelLabel(activity.channel)}</span>
+    <span className="block truncate font-semibold opacity-80">{activity.entityTitle || 'Sin registro'}{showOwner && activity.ownerName ? ' · ' + activity.ownerName : ''}{detailed && done ? ' · Realizada' : ''}</span>
+  </>
+  const title = communicationChannelLabel(activity.channel) + ' · ' + activity.entityTitle
+  return path
+    ? <Link className={className} title={title} to={path}>{content}</Link>
+    : <span className={className} title={title}>{content}</span>
+}
+
+function MeetingCalendarEvent({ detailed = false, meeting }: { readonly detailed?: boolean; readonly meeting: CompanyMeeting }) {
   return (
     <a
-      className="block rounded-md border-l-[3px] border-sky-500 bg-sky-50 px-2 py-1.5 text-[10px] font-black leading-4 text-sky-900 transition hover:bg-sky-100"
+      className={cn('block rounded-md border-l-[3px] border-sky-500 bg-sky-50 px-2 py-1.5 font-black text-sky-900 transition hover:bg-sky-100', detailed ? 'text-xs leading-5' : 'text-[10px] leading-4')}
       href={meeting.meetUrl}
       rel="noopener noreferrer"
       target="_blank"
@@ -155,41 +240,17 @@ function ScopeButton({ active, icon: Icon, label, onClick }: { readonly active: 
   return <button className={cn('inline-flex min-h-10 items-center gap-2 rounded-lg px-3 text-[11px] font-black transition', active ? 'bg-ink-950 text-white' : 'text-ink-800/50 hover:bg-white')} onClick={onClick} type="button"><Icon className="size-4" />{label}</button>
 }
 
-function CalendarEvent({ basePath, colorByResponsible, row }: { readonly basePath: string; readonly colorByResponsible: ReadonlyMap<string, ResponsibleColor>; readonly row: RowData }) {
+function CalendarEvent({ basePath, colorByResponsible, detailed = false, row }: { readonly basePath: string; readonly colorByResponsible: ReadonlyMap<string, ResponsibleColor>; readonly detailed?: boolean; readonly row: RowData }) {
   const responsible = responsibleName(row)
   const primaryResponsible = responsibleNames(row)[0] ?? 'Sin responsable'
   const color = colorForResponsible(primaryResponsible, colorByResponsible)
   const action = String(row['Tipo de Contacto'] ?? row.Accion ?? 'Seguimiento')
   return (
-    <Link className="block truncate rounded-md border-l-[3px] px-2 py-1.5 text-[10px] font-black leading-4 transition hover:brightness-95" style={{ backgroundColor: color.background, borderLeftColor: color.border, color: color.text }} title={`${action} · ${responsible}`} to={basePath + '/' + encodeURIComponent(String(row._uuid))}>
+    <Link className={cn('block truncate rounded-md border-l-[3px] px-2 py-1.5 font-black transition hover:brightness-95', detailed ? 'text-xs leading-5' : 'text-[10px] leading-4')} style={{ backgroundColor: color.background, borderLeftColor: color.border, color: color.text }} title={`${action} · ${responsible}`} to={basePath + '/' + encodeURIComponent(String(row._uuid))}>
       {action}
       <span className="block truncate font-semibold opacity-70">{responsible}</span>
     </Link>
   )
-}
-
-function groupEventsByDay(rows: readonly RowData[]): Map<string, RowData[]> {
-  const grouped = new Map<string, RowData[]>()
-  for (const row of rows) {
-    const key = eventDateKey(row.Creado ?? row['Última actualización en'] ?? row._updatedAt)
-    if (key) grouped.set(key, [...(grouped.get(key) ?? []), row])
-  }
-  return grouped
-}
-
-function groupMeetingsByDay(meetings: readonly CompanyMeeting[]): Map<string, CompanyMeeting[]> {
-  const grouped = new Map<string, CompanyMeeting[]>()
-  for (const meeting of meetings) {
-    const key = meetingDateKey(meeting.startAt)
-    if (key) grouped.set(key, [...(grouped.get(key) ?? []), meeting])
-  }
-  return grouped
-}
-
-function meetingDateKey(value: string): string | undefined {
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return undefined
-  return mexicoDateKey(date)
 }
 
 function formatMeetingTime(value: string): string {
@@ -200,14 +261,6 @@ function formatMeetingTime(value: string): string {
     minute: '2-digit',
     timeZone: 'America/Mexico_City',
   }).format(date)
-}
-
-function eventDateKey(value: unknown): string | undefined {
-  if (typeof value !== 'string') return undefined
-  const iso = value.match(/^(\d{4})-(\d{2})-(\d{2})/)
-  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? undefined : mexicoDateKey(date)
 }
 
 function buildMonthCells(month: Date): readonly ({ key: string; number: number } | null)[] {
@@ -305,10 +358,10 @@ function mexicoCurrentMonth(): Date {
   return new Date(year, month - 1, 1, 12)
 }
 
-function mexicoDateKey(date: Date): string {
-  const parts = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'America/Mexico_City' }).formatToParts(date)
-  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value ?? ''
-  return `${part('year')}-${part('month')}-${part('day')}`
+function formatDayTitle(dayKey: string): string {
+  const [year, month, day] = dayKey.split('-').map(Number)
+  if (!year || !month || !day) return 'día'
+  return new Intl.DateTimeFormat('es-MX', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(year, month - 1, day, 12))
 }
 
 function formatMonth(month: Date): string {

@@ -13,6 +13,7 @@ import { emailHref, mapHref, phoneHrefs } from '@/views/communication-utils'
 import { CrmCommentHistory } from '@/views/crm-comment-history'
 import { safeExternalUrl, urlActionLabel } from '@/views/url-utils'
 import { getRowTitle } from '@/views/view-utils'
+import { hasCrmCommentHistory } from '@/lib/crm-comments'
 
 interface CellDisplayProps {
   readonly column: ColumnDef
@@ -56,7 +57,7 @@ export function CellDisplay({ column, table, value }: CellDisplayProps) {
     }
   }, [previewOpen])
 
-  if (table === 'Gestion Clientes' && column.name === 'Comentarios') {
+  if (hasCrmCommentHistory(table) && column.name === 'Comentarios') {
     return <CrmCommentHistory value={value} />
   }
 

@@ -23,6 +23,7 @@ function rolePermissionMatrix_() {
 }
 
 function sincronizarRolesYPermisos() {
+  assertOwner_();
   var result = syncRolePermissionMatrix_({
     role: 'Administrador',
     email: Session.getEffectiveUser().getEmail(),

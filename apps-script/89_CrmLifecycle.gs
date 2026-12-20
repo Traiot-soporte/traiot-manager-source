@@ -338,6 +338,7 @@ function enrichCrmLifecycleRows_(spreadsheet, rows) {
 }
 
 function migrarCicloCrm() {
+  assertOwner_();
   return ensureCrmLifecycleStorage_(openConfiguredSpreadsheet_(), true);
 }
 
@@ -533,5 +534,38 @@ function crmContactTypeFromLegacy_(value) {
 }
 
 function migrarContactosCrm() {
+  assertOwner_();
   return ensureCrmContactStorage_(openConfiguredSpreadsheet_(), true);
+}
+
+var TRAIOT_CLIENT_COMMENTS_PROPERTY = 'TRAIOT_CLIENT_COMMENTS_V1';
+
+/** Agrega la columna Comentarios a CLIENTES una sola vez; no toca otras celdas. */
+function ensureClientCommentStorage_(spreadsheet) {
+  var properties = PropertiesService.getScriptProperties();
+  if (properties.getProperty(TRAIOT_CLIENT_COMMENTS_PROPERTY) === 'true') {
+    return { migrated: false, ready: true };
+  }
+
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) {
+    throw new Error('No fue posible preparar los comentarios de clientes. Intenta nuevamente.');
+  }
+
+  try {
+    if (properties.getProperty(TRAIOT_CLIENT_COMMENTS_PROPERTY) === 'true') {
+      return { migrated: false, ready: true };
+    }
+    var sheet = requireApiSheet_(spreadsheet, requireApiTable_('CLIENTES'));
+    var headers = readApiHeaders_(sheet);
+    var added = headers.indexOf('Comentarios') < 0;
+    if (added) {
+      sheet.getRange(1, headers.length + 1).setValue('Comentarios');
+      SpreadsheetApp.flush();
+    }
+    properties.setProperty(TRAIOT_CLIENT_COMMENTS_PROPERTY, 'true');
+    return { migrated: added, ready: true };
+  } finally {
+    lock.releaseLock();
+  }
 }

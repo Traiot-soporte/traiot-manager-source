@@ -84,6 +84,7 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           cleanupOutdatedCaches: true,
+          importScripts: ['sw-notifications.js'],
           clientsClaim: true,
           globPatterns: ['**/*.{html,js,css,svg,png,jpg,jpeg,woff2}'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,

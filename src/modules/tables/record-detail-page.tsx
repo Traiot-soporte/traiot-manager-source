@@ -15,6 +15,7 @@ import { CrmCommentPanel } from '@/views/crm-comment-actions'
 import { DetailView } from '@/views/detail-view'
 import { LaboratoryReportAction } from '@/views/laboratory-report-action'
 import { getRowTitle } from '@/views/view-utils'
+import { hasCrmCommentHistory } from '@/lib/crm-comments'
 
 export function RecordDetailPage() {
   const { rowUuid = '', tableName = '' } = useParams()
@@ -92,7 +93,7 @@ export function RecordDetailPage() {
       />
       {remove.isError && <p className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-bold text-red-800">No fue posible eliminar el registro.</p>}
       <DetailView row={row} table={table} />
-      {table.name === 'Gestion Clientes' && <CrmCommentPanel row={row} />}
+      {hasCrmCommentHistory(table.name) && <CrmCommentPanel row={row} table={table.name} />}
       {(table.name === 'CLIENTES' || table.name === 'Gestion Clientes') && (
         <CommunicationPanel row={row} table={table} />
       )}

@@ -85,7 +85,10 @@ export function RowCommunicationScheduler({ row, table }: {
             initialSubject={defaultCommunicationSubject(target)}
             onCreated={async () => {
               setOpen(false)
-              await queryClient.invalidateQueries({ queryKey: ['communications'] })
+              await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['communications'] }),
+        queryClient.invalidateQueries({ queryKey: ['calendar-communications'] }),
+      ])
             }}
             phone={target.phone}
             recipientName={target.contactName || target.title}

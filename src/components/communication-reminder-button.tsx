@@ -1,13 +1,15 @@
 import { useQuery } from '@tanstack/react-query'
-import { BellRing, CalendarClock, ChevronRight, Mail, MapPin, Phone } from 'lucide-react'
+import { BellRing, CalendarClock, ChevronRight } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
 
 import { getCommunicationReminderSummary } from '@/components/communication-reminder'
-import { WhatsAppIcon } from '@/components/whatsapp-icon'
+import { NotificationPermissionButton } from '@/components/activity-alerts-panel'
+import { CommunicationChannelIcon } from '@/components/communication-channel-icon'
 import type { ScheduledCommunication } from '@/data/repository'
 import { useRepository } from '@/data/use-repository'
+import { communicationProfilePath } from '@/views/communication-utils'
 
 export function CommunicationReminderButton() {
   const repository = useRepository()
@@ -111,6 +113,7 @@ export function CommunicationReminderButton() {
               <ReminderItem
                 communication={communication}
                 key={communication.communicationUuid}
+                onNavigate={() => setOpen(false)}
                 referenceTime={referenceTime}
               />
             ))}
@@ -132,6 +135,7 @@ export function CommunicationReminderButton() {
             <p className="mt-2 text-center text-[10px] font-semibold text-ink-800/45">
               Ahí podrás abrir, confirmar, cancelar y revisar todo el historial.
             </p>
+            <NotificationPermissionButton />
           </footer>
         </div>,
         document.body,
@@ -140,25 +144,29 @@ export function CommunicationReminderButton() {
   )
 }
 
-function ReminderItem({ communication, referenceTime }: {
+function ReminderItem({ communication, onNavigate, referenceTime }: {
   readonly communication: ScheduledCommunication
+  readonly onNavigate: () => void
   readonly referenceTime: number
 }) {
+  const profilePath = communicationProfilePath(communication)
+  const title = communication.channel === 'WHATSAPP' && communication.recipientName
+    ? communication.recipientName
+    : communication.entityTitle || communication.recipient
   const due = new Date(communication.scheduledAt).getTime() <= referenceTime
-  const ChannelIcon = communication.channel === 'WHATSAPP' ? WhatsAppIcon : communication.channel === 'LLAMADA' ? Phone : communication.channel === 'VISITA' ? MapPin : Mail
 
   return (
     <article className="flex items-center gap-3 rounded-xl px-2 py-2.5 transition hover:bg-brand-50">
       <span className={communication.channel === 'WHATSAPP'
         ? 'grid size-9 shrink-0 place-items-center rounded-xl bg-emerald-50 text-[#128c4a]'
         : 'grid size-9 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600'}>
-        <ChannelIcon className="size-4" />
+        <CommunicationChannelIcon channel={communication.channel} className="size-4" />
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <p className="truncate text-xs font-black text-ink-950">{communication.channel === 'WHATSAPP' && communication.recipientName
-            ? communication.recipientName
-            : communication.entityTitle || communication.recipient}</p>
+          {profilePath
+            ? <Link className="truncate text-xs font-black text-ink-950 underline decoration-brand-300 underline-offset-2 hover:text-brand-700" onClick={onNavigate} title="Abrir perfil" to={profilePath}>{title}</Link>
+            : <p className="truncate text-xs font-black text-ink-950">{title}</p>}
           <span className={due
             ? 'shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[8px] font-black text-amber-800'
             : 'shrink-0 rounded-full bg-sky-100 px-2 py-0.5 text-[8px] font-black text-sky-800'}>

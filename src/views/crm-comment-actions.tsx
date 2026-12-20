@@ -8,12 +8,15 @@ import { upsertMutationResult } from '@/modules/tables/mutation-cache'
 import type { RowData } from '@/schema'
 import { CrmCommentHistory } from '@/views/crm-comment-history'
 
+type CrmCommentTable = 'CLIENTES' | 'Gestion Clientes'
+
 interface RowCrmCommentButtonProps {
   readonly labelled?: boolean
   readonly row: RowData
+  readonly table: CrmCommentTable
 }
 
-export function RowCrmCommentButton({ labelled = false, row }: RowCrmCommentButtonProps) {
+export function RowCrmCommentButton({ labelled = false, row, table }: RowCrmCommentButtonProps) {
   const repository = useRepository()
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
@@ -21,18 +24,18 @@ export function RowCrmCommentButton({ labelled = false, row }: RowCrmCommentButt
   const rowUuid = String(row._uuid ?? '')
   const mutation = useMutation({
     mutationFn: () => repository.update({
-      table: 'Gestion Clientes',
+      table,
       rowUuid,
       changes: { Comentarios: comment.trim() },
       expectedUpdatedAt: typeof row._updatedAt === 'string' ? row._updatedAt : null,
     }),
     onSuccess: async (saved) => {
       queryClient.setQueryData<readonly RowData[]>(
-        ['table', 'Gestion Clientes'],
+        ['table', table],
         (rows) => upsertMutationResult(rows, saved),
       )
       queryClient.setQueryData(
-        ['row', 'Gestion Clientes', rowUuid],
+        ['row', table, rowUuid],
         saved,
       )
       setComment('')
@@ -127,7 +130,7 @@ export function RowCrmCommentButton({ labelled = false, row }: RowCrmCommentButt
   </>
 }
 
-export function CrmCommentPanel({ row }: { readonly row: RowData }) {
+export function CrmCommentPanel({ row, table }: { readonly row: RowData; readonly table: CrmCommentTable }) {
   return (
     <section className="rounded-3xl border border-black/5 bg-white p-5 shadow-sm sm:p-7">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -135,7 +138,7 @@ export function CrmCommentPanel({ row }: { readonly row: RowData }) {
           <p className="text-[10px] font-black uppercase tracking-[0.2em] text-brand-600">Seguimiento</p>
           <h2 className="mt-1 text-lg font-black text-ink-950">Historial de comentarios</h2>
         </div>
-        <RowCrmCommentButton labelled row={row} />
+        <RowCrmCommentButton labelled row={row} table={table} />
       </div>
       <div className="mt-5">
         <CrmCommentHistory value={row.Comentarios} />

@@ -192,7 +192,7 @@ describe('registro de metadata', () => {
     expect(crm?.displayName).toBe('Seguimiento Clientes')
     expect(crm?.sheet).toBe('Gestion Clientes')
     expect(crm?.permissionView).toBe('Gestion Clientes')
-    expect(crm?.defaultView).toBe('dashboard')
+    expect(crm?.defaultView).toBe('table')
     expect(crm?.label).toBe('ID_CRM')
     expect(crm?.legacyBusinessKey).toBe('ID_CRM')
     expect(crm?.columns.find((column) => column.name === 'ID_CRM')).toMatchObject({

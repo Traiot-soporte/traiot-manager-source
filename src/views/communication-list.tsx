@@ -1,20 +1,31 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, CalendarClock, Check, Copy, Mail, MapPin, Phone, UserRound, X } from 'lucide-react'
+import { AlertTriangle, CalendarClock, Check, Copy, ExternalLink, UserRound, X } from 'lucide-react'
+import { Link } from 'react-router'
 
-import { WhatsAppIcon } from '@/components/whatsapp-icon'
+import { CommunicationChannelIcon } from '@/components/communication-channel-icon'
 import { useRepository } from '@/data/use-repository'
 import type { ScheduledCommunication } from '@/data/repository'
-import { callHref, emailHref, visitHref, whatsappHref } from '@/views/communication-utils'
+import {
+  callHref,
+  communicationChannelLabel,
+  communicationProfilePath,
+  emailHref,
+  isTaskChannel,
+  visitHref,
+  whatsappHref,
+} from '@/views/communication-utils'
 
 interface CommunicationListProps {
   readonly communications: readonly ScheduledCommunication[]
   readonly compact?: boolean
   readonly emptyText?: string
   readonly referenceTime?: number
+  /** Muestra el acceso al perfil del prospecto o cliente. */
+  readonly showProfileLink?: boolean
 }
 
-export function CommunicationList({ communications, compact = false, emptyText = 'No hay comunicaciones programadas.', referenceTime = 0 }: CommunicationListProps) {
+export function CommunicationList({ communications, compact = false, emptyText = 'No hay comunicaciones programadas.', referenceTime = 0, showProfileLink = false }: CommunicationListProps) {
   if (communications.length === 0) {
     return <p className="rounded-2xl border border-dashed border-black/10 bg-black/[0.015] p-5 text-sm font-semibold text-ink-800/45">{emptyText}</p>
   }
@@ -22,16 +33,17 @@ export function CommunicationList({ communications, compact = false, emptyText =
   return (
     <div className="grid gap-3">
       {communications.map((communication) => (
-        <CommunicationItem communication={communication} compact={compact} key={communication.communicationUuid} referenceTime={referenceTime} />
+        <CommunicationItem communication={communication} compact={compact} key={communication.communicationUuid} referenceTime={referenceTime} showProfileLink={showProfileLink} />
       ))}
     </div>
   )
 }
 
-function CommunicationItem({ communication, compact, referenceTime }: {
+function CommunicationItem({ communication, compact, referenceTime, showProfileLink }: {
   readonly communication: ScheduledCommunication
   readonly compact: boolean
   readonly referenceTime: number
+  readonly showProfileLink: boolean
 }) {
   const repository = useRepository()
   const queryClient = useQueryClient()
@@ -44,22 +56,26 @@ function CommunicationItem({ communication, compact, referenceTime }: {
     onSuccess: async () => {
       setCancelOpen(false)
       setCancellationReason('')
-      await queryClient.invalidateQueries({ queryKey: ['communications'] })
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['communications'] }),
+        queryClient.invalidateQueries({ queryKey: ['calendar-communications'] }),
+      ])
     },
   })
   const isClosed = ['ENVIADO', 'REALIZADO', 'CANCELADO'].includes(communication.status)
-  const task = communication.channel === 'LLAMADA' || communication.channel === 'VISITA'
+  const task = isTaskChannel(communication.channel)
+  const profilePath = showProfileLink ? communicationProfilePath(communication) : undefined
   const due = new Date(communication.scheduledAt).getTime() <= referenceTime
   const href = communication.channel === 'WHATSAPP'
     ? whatsappHref(communication.recipient, communication.message)
     : communication.channel === 'LLAMADA' ? callHref(communication.recipient)
       : communication.channel === 'VISITA' ? visitHref(communication.recipient)
-        : emailHref(communication.recipient, {
-      subject: communication.subject,
-      body: communication.message,
-    })
-  const ChannelIcon = communication.channel === 'WHATSAPP' ? WhatsAppIcon : communication.channel === 'LLAMADA' ? Phone : communication.channel === 'VISITA' ? MapPin : Mail
-  const hasWhatsAppName = communication.channel !== 'EMAIL' && Boolean(communication.recipientName)
+        : communication.channel === 'SEGUIMIENTO' ? undefined
+          : emailHref(communication.recipient, {
+            subject: communication.subject,
+            body: communication.message,
+          })
+  const hasWhatsAppName = communication.channel !== 'EMAIL' && communication.channel !== 'SEGUIMIENTO' && Boolean(communication.recipientName)
   const displayTitle = hasWhatsAppName
     ? communication.recipientName
     : communication.entityTitle || communication.recipient
@@ -72,24 +88,32 @@ function CommunicationItem({ communication, compact, referenceTime }: {
             <span className={communication.channel === 'WHATSAPP'
               ? 'grid size-9 place-items-center rounded-xl bg-emerald-50 text-[#128c4a]'
               : 'grid size-9 place-items-center rounded-xl bg-brand-50 text-brand-600'}>
-              <ChannelIcon className="size-5" />
+              <CommunicationChannelIcon channel={communication.channel} className="size-5" />
             </span>
-            <span className="text-sm font-black text-ink-950">{displayTitle}</span>
+            {profilePath
+              ? <Link className="text-sm font-black text-ink-950 underline decoration-brand-300 underline-offset-4 hover:text-brand-700" title="Abrir perfil" to={profilePath}>{displayTitle}</Link>
+              : <span className="text-sm font-black text-ink-950">{displayTitle}</span>}
             <StatusBadge due={due} status={communication.status} />
-            {task && <span className="text-[10px] font-bold text-brand-700">{communication.channel === 'LLAMADA' ? 'LLAMADA TELEFÓNICA' : 'VISITA'}</span>}
+            {task && <span className="text-[10px] font-bold text-brand-700">{communication.channel === 'LLAMADA' ? 'LLAMADA TELEFÓNICA' : communicationChannelLabel(communication.channel).toLocaleUpperCase('es-MX')}</span>}
           </div>
           {hasWhatsAppName && communication.entityTitle && (
             <p className="mt-1 truncate text-xs font-bold text-ink-800/65">{communication.entityTitle}</p>
           )}
-          <p className="mt-2 break-words text-xs font-bold text-ink-800/55">{communication.channel === 'VISITA' && href ? <a className="underline" href={href} rel="noopener noreferrer" target="_blank">{communication.recipient}</a> : communication.recipient}</p>
+          {communication.recipient && <p className="mt-2 break-words text-xs font-bold text-ink-800/55">{communication.channel === 'VISITA' && href ? <a className="underline" href={href} rel="noopener noreferrer" target="_blank">{communication.recipient}</a> : communication.recipient}</p>}
           <p className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-ink-800/55">
             <CalendarClock className="size-3.5" /> {formatScheduledAt(communication.scheduledAt)}
           </p>
           {(!compact || task) && <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-ink-800/70">{communication.message}</p>}
           {communication.completedAt && <p className="mt-2 text-xs font-bold text-emerald-700">Realizado el {formatScheduledAt(communication.completedAt)}</p>}
         </div>
-        {!isClosed && (
+        {(!isClosed || profilePath) && (
           <div className="flex max-w-full flex-wrap gap-2">
+            {profilePath && (
+              <Link className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-black/10 bg-white px-3 text-xs font-black text-ink-800 hover:bg-black/5" to={profilePath}>
+                <ExternalLink className="size-4" /> VER PERFIL
+              </Link>
+            )}
+            {!isClosed && <>
             {href && (
               <a
                 className={communication.channel === 'WHATSAPP'
@@ -100,7 +124,7 @@ function CommunicationItem({ communication, compact, referenceTime }: {
                 rel="noopener noreferrer"
                 target={communication.channel === 'WHATSAPP' || communication.channel === 'VISITA' ? '_blank' : undefined}
               >
-                <ChannelIcon className="size-4" /> {communication.channel === 'WHATSAPP' ? 'ABRIR WHATSAPP' : communication.channel === 'LLAMADA' ? 'MARCAR TELÉFONO' : communication.channel === 'VISITA' ? 'VER UBICACIÓN' : 'PREPARAR CORREO'}
+                <CommunicationChannelIcon channel={communication.channel} className="size-4" /> {communication.channel === 'WHATSAPP' ? 'ABRIR WHATSAPP' : communication.channel === 'LLAMADA' ? 'MARCAR TELÉFONO' : communication.channel === 'VISITA' ? 'VER UBICACIÓN' : 'PREPARAR CORREO'}
               </a>
             )}
             <button
@@ -125,6 +149,7 @@ function CommunicationItem({ communication, compact, referenceTime }: {
             >
               <X className="size-4" />
             </button>
+            </>}
           </div>
         )}
       </div>

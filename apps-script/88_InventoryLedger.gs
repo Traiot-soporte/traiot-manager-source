@@ -430,5 +430,6 @@ function assertInventoryProductDeletionAllowed_(record) {
 }
 
 function inicializarKardex() {
+  assertOwner_();
   return ensureInventoryStorage_(openConfiguredSpreadsheet_(), true);
 }

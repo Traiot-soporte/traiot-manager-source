@@ -79,7 +79,7 @@ function createScheduledCommunication_(user, submitted, mutationId) {
   var scheduledDate = new Date(input.scheduledAt);
 
   if (!channel) {
-    throw new Error('Selecciona correo, WhatsApp, llamada o visita.');
+    throw new Error('Selecciona correo, WhatsApp, llamada, visita o seguimiento.');
   }
   if (!isValidCommunicationRecipient_(channel, recipient)) {
     throw new Error(channel === 'EMAIL'
@@ -165,7 +165,7 @@ function updateScheduledCommunicationStatus_(user, communicationUuid, requestedS
     if (['ENVIADO', 'REALIZADO', 'CANCELADO'].indexOf(match.status) >= 0) {
       throw new Error('La comunicacion ya se encuentra cerrada.');
     }
-    var task = match.channel === 'LLAMADA' || match.channel === 'VISITA';
+    var task = isCommunicationTaskChannel_(match.channel);
     if ((status === 'ENVIADO' && task) || (status === 'REALIZADO' && !task)) {
       throw new Error('El estado no corresponde al tipo de actividad.');
     }
@@ -316,12 +316,19 @@ function normalizeCommunicationChannel_(value) {
   var normalized = normalizeLookupValue_(value);
   if (normalized === 'EMAIL' || normalized === 'CORREO') return 'EMAIL';
   if (normalized === 'WHATSAPP') return 'WHATSAPP';
-  if (normalized === 'LLAMADA' || normalized === 'VISITA') return normalized;
+  if (normalized === 'LLAMADA' || normalized === 'VISITA' || normalized === 'SEGUIMIENTO') return normalized;
   return '';
+}
+
+/** Actividades que se realizan y se confirman como REALIZADO, no como ENVIADO. */
+function isCommunicationTaskChannel_(channel) {
+  return channel === 'LLAMADA' || channel === 'VISITA' || channel === 'SEGUIMIENTO';
 }
 
 function isValidCommunicationRecipient_(channel, recipient) {
   var raw = String(recipient || '').trim();
+  // El seguimiento es una tarea interna: el contacto es opcional.
+  if (channel === 'SEGUIMIENTO') return raw.length <= 254;
   if (channel === 'VISITA') {
     if (raw.length < 5 || raw.length > 2000) return false;
     if (/^https?:\/\//i.test(raw)) return /^https?:\/\/[^\s/@?#]+(?:[/?#][^\s]*)?$/i.test(raw);
@@ -355,4 +362,71 @@ function writeCommunicationField_(sheet, rowNumber, headers, header, value) {
   var columnIndex = headers.indexOf(header);
   if (columnIndex < 0) throw new Error('Falta el campo interno ' + header + '.');
   sheet.getRange(rowNumber, columnIndex + 1).setValue(value);
+}
+
+/**
+ * Actividades del equipo para el calendario empresarial. Solo incluye datos
+ * de agenda (sin mensaje ni destinatario) y respeta la asignacion del CRM:
+ * cada usuario ve sus actividades y las de prospectos o clientes que tiene
+ * asignados; Administrador y Gerencia ven todas.
+ */
+function listCommunicationCalendar_(user) {
+  assertCommunicationCrmAccess_(user);
+  var spreadsheet = openConfiguredSpreadsheet_();
+  var sheet = ensureCommunicationsSheet_(spreadsheet);
+  var values = sheet.getDataRange().getValues();
+  if (values.length < 2) return [];
+
+  var headers = values[0].map(String);
+  var records = values.slice(1).map(function (row, index) {
+    return mapCommunicationRecord_(headers, row, index + 2);
+  }).filter(function (record) {
+    return record.communicationUuid && record.status !== 'CANCELADO' &&
+      (record.entityTable === 'CLIENTES' || record.entityTable === 'Gestion Clientes');
+  });
+
+  if (!isApiCrmSupervisor_(user)) {
+    var visible = visibleCommunicationEntities_(spreadsheet, user);
+    records = records.filter(function (record) {
+      return isCommunicationOwnedBy_(record, user) ||
+        visible[record.entityTable + ':' + record.entityUuid.toLowerCase()] === true;
+    });
+  }
+
+  var names = {};
+  readAuthUsers_(spreadsheet).forEach(function (account) {
+    names[normalizeCell_(account._uuid).toLowerCase()] = normalizeCell_(account.UserName);
+  });
+
+  return records.sort(function (left, right) {
+    return String(left.scheduledAt).localeCompare(String(right.scheduledAt));
+  }).map(function (record) {
+    var ownerUuid = normalizeCell_(record.createdByUuid).toLowerCase();
+    return {
+      communicationUuid: record.communicationUuid,
+      entityTable: record.entityTable,
+      entityUuid: record.entityUuid,
+      entityTitle: record.entityTitle,
+      channel: record.channel,
+      scheduledAt: record.scheduledAt,
+      status: record.status,
+      ownerUuid: ownerUuid,
+      ownerName: names[ownerUuid] || record.createdByEmail
+    };
+  });
+}
+
+function visibleCommunicationEntities_(spreadsheet, user) {
+  var visible = {};
+  var contacts = readApiRows_(spreadsheet, requireApiTable_('Gestion Clientes'));
+  contacts.filter(function (row) {
+    return isCrmCalendarRowVisible_(row, user) && isApiCrmRowAssignedToUser_(row, user);
+  }).forEach(function (row) {
+    visible['Gestion Clientes:' + normalizeCell_(row._uuid).toLowerCase()] = true;
+  });
+  var clients = readApiRows_(spreadsheet, requireApiTable_('CLIENTES'));
+  filterApiCrmClientRowsByContacts_(clients, contacts, user).forEach(function (row) {
+    visible['CLIENTES:' + normalizeCell_(row._uuid).toLowerCase()] = true;
+  });
+  return visible;
 }

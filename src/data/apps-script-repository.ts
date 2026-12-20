@@ -9,6 +9,7 @@ import type {
   AuthAdminStatus,
   AuthSecurityUser,
   AuthStatus,
+  CalendarCommunication,
   ChangePasswordInput,
   CompanyMeeting,
   CreateCompanyMeetingInput,
@@ -185,6 +186,12 @@ export class AppsScriptRepository implements Repository {
     return await this.#authenticatedCall({
       action: 'communication-list',
     }) as readonly ScheduledCommunication[]
+  }
+
+  async listCalendarCommunications(): Promise<readonly CalendarCommunication[]> {
+    return await this.#authenticatedCall({
+      action: 'communication-calendar',
+    }) as readonly CalendarCommunication[]
   }
 
   async createCommunication(input: CreateCommunicationInput): Promise<ScheduledCommunication> {

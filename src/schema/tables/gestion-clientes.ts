@@ -15,7 +15,7 @@ export const gestionClientesTable = defineTable({
   module: 'CRM',
   icon: 'Handshake',
   description: 'Directorio profesional de contactos y seguimiento comercial.',
-  defaultView: 'dashboard',
+  defaultView: 'table',
   columns: [
     migrationRef('cliente_uuid', 'Cliente interno', 'CLIENTES'),
     {

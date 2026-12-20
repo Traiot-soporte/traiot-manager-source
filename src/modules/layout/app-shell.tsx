@@ -25,6 +25,7 @@ import { useEffect, useState } from 'react'
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 
 import { SyncStatus } from '@/components/sync-status'
+import { ActivityAlerts } from '@/components/activity-alerts-panel'
 import { CommunicationReminderButton } from '@/components/communication-reminder-button'
 import { MeetingSchedulerButton } from '@/components/meeting-scheduler-button'
 import { PwaInstallButton } from '@/components/pwa-provider'
@@ -494,6 +495,7 @@ export function AppShell() {
 
         <main className="mx-auto w-full max-w-[1500px] px-4 pb-28 pt-4 sm:px-6 lg:px-8 lg:pb-10">
           <Outlet />
+          <ActivityAlerts />
         </main>
       </div>
 

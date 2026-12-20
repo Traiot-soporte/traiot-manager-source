@@ -54,6 +54,60 @@ describe('agenda privada de comunicaciones', () => {
     expect(api.isValidCommunicationRecipient_('WHATSAPP', '123')).toBe(false)
   })
 
+  it('acepta seguimientos sin destinatario', () => {
+    const api = loadSandbox()
+    expect(api.normalizeCommunicationChannel_('seguimiento')).toBe('SEGUIMIENTO')
+    expect(api.isValidCommunicationRecipient_('SEGUIMIENTO', '')).toBe(true)
+    expect(api.isValidCommunicationRecipient_('SEGUIMIENTO', 'x'.repeat(255))).toBe(false)
+  })
+
+  it('arma el calendario del equipo sin mensajes y respetando la asignación del CRM', () => {
+    const headers = ['CommunicationUuid', 'EntityTable', 'EntityUuid', 'EntityTitle', 'Channel', 'Recipient', 'Message', 'ScheduledAt', 'Status', 'CreatedByUuid', 'CreatedByEmail']
+    const row = (uuid: string, table: string, entity: string, status: string, owner: string, at: string) =>
+      [uuid, table, entity, 'Empresa ' + uuid, 'LLAMADA', '8112345678', 'Privado', at, status, owner, owner + '@example.com']
+    const rows = [
+      headers,
+      row('mine', 'Gestion Clientes', 'other-contact', 'PROGRAMADO', 'me', '2026-12-20T17:00:00.000Z'),
+      row('assigned', 'Gestion Clientes', 'my-contact', 'REALIZADO', 'boss', '2026-12-20T15:00:00.000Z'),
+      row('hidden', 'Gestion Clientes', 'other-contact', 'PROGRAMADO', 'boss', '2026-12-20T16:00:00.000Z'),
+      row('cancelled', 'Gestion Clientes', 'my-contact', 'CANCELADO', 'boss', '2026-12-20T16:00:00.000Z'),
+      row('meeting', 'Reuniones', 'meet', 'PROGRAMADO', 'me', '2026-12-20T16:00:00.000Z'),
+    ]
+    let supervisor = false
+    const api = loadSandbox({
+      openConfiguredSpreadsheet_: () => ({
+        getSheetByName: () => ({
+          getLastRow: () => rows.length,
+          getLastColumn: () => headers.length,
+          getDataRange: () => ({ getValues: () => rows }),
+          isSheetHidden: () => true,
+          getRange: () => ({ setValue: () => undefined }),
+        }),
+      }),
+      readApiHeaders_: () => headers,
+      canApiRoleAccessSection_: () => true,
+      isApiCrmSupervisor_: () => supervisor,
+      readApiRows_: (_spreadsheet: unknown, table: { name: string }) => table.name === 'Gestion Clientes'
+        ? [{ _uuid: 'my-contact', mine: true }, { _uuid: 'other-contact', mine: false }]
+        : [],
+      requireApiTable_: (name: string) => ({ name }),
+      isCrmCalendarRowVisible_: () => true,
+      isApiCrmRowAssignedToUser_: (contact: { mine: boolean }) => contact.mine,
+      filterApiCrmClientRowsByContacts_: () => [],
+      readAuthUsers_: () => [{ _uuid: 'boss', UserName: 'Gerente' }, { _uuid: 'me', UserName: 'Ana' }],
+    }) as CommunicationSandbox & { listCommunicationCalendar_: (user: object) => Record<string, unknown>[] }
+    const user = { userUuid: 'me', email: 'me@example.com', role: 'Ventas' }
+
+    const visible = api.listCommunicationCalendar_(user)
+    expect(visible.map((item) => item.communicationUuid)).toEqual(['assigned', 'mine'])
+    expect(visible[0]).toMatchObject({ ownerName: 'Gerente', status: 'REALIZADO' })
+    expect(visible[0]).not.toHaveProperty('message')
+    expect(visible[0]).not.toHaveProperty('recipient')
+
+    supervisor = true
+    expect(api.listCommunicationCalendar_(user).map((item) => item.communicationUuid)).toEqual(['assigned', 'hidden', 'mine'])
+  })
+
   it('guarda llamadas y visitas, confirma realización y conserva cancelación sin perder la programación', () => {
     const rows: unknown[][] = []
     const sheet = {

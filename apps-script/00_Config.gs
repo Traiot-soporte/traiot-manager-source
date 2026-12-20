@@ -32,6 +32,18 @@ var TRAIOT_EXPECTED_TABLES = Object.freeze([
   'Menu'
 ]);
 
+/**
+ * El Web App es anonimo y toda funcion sin guion bajo final se puede invocar
+ * con google.script.run. Las administrativas deben llamar esto primero.
+ */
+function assertOwner_() {
+  var active = String(Session.getActiveUser().getEmail() || '').trim().toLowerCase();
+  var owner = String(Session.getEffectiveUser().getEmail() || '').trim().toLowerCase();
+  if (!active || active !== owner) {
+    throw new Error('Solo la cuenta propietaria puede ejecutar esta función.');
+  }
+}
+
 function getRuntimeConfig_() {
   var properties = PropertiesService.getScriptProperties();
 
@@ -49,6 +61,7 @@ function getRuntimeConfig_() {
  * Ejecutar una vez desde el editor de Apps Script.
  */
 function configurarBackend() {
+  assertOwner_();
   var scriptProperties = PropertiesService.getScriptProperties();
   scriptProperties.setProperties({
     TRAIOT_FOLDER_ID: TRAIOT_DEFAULT_CONFIG.folderId,
@@ -99,6 +112,7 @@ function configurarBackend() {
  * mantenimiento; para reactivarlo se debe corregir y volver a desplegar.
  */
 function desactivarAutenticacion() {
+  assertOwner_();
   PropertiesService.getScriptProperties().setProperty('TRAIOT_AUTH_MODE', 'LOCKED');
   return { ok: true, mode: 'LOCKED' };
 }
@@ -108,6 +122,7 @@ function desactivarAutenticacion() {
  * contraseñas y no modifica celdas. Ejecutar desde el editor de Apps Script.
  */
 function diagnosticarAutenticacion() {
+  assertOwner_();
   var properties = PropertiesService.getScriptProperties();
   var configured = Boolean(properties.getProperty('TRAIOT_AUTH_CONFIGURED_AT'));
   var result = {
@@ -153,6 +168,7 @@ function diagnosticarAutenticacion() {
  * La propiedad se elimina en cuanto la funcion la lee, incluso si es invalida.
  */
 function restablecerAccesoAdministrador() {
+  assertOwner_();
   var properties = PropertiesService.getScriptProperties();
   var temporaryPassword = properties.getProperty('TRAIOT_RECOVERY_TEMP_PASSWORD') || '';
   properties.deleteProperty('TRAIOT_RECOVERY_TEMP_PASSWORD');
@@ -203,6 +219,7 @@ function restablecerAccesoAdministrador() {
  * Esta funcion es idempotente y puede retomarse despues de una interrupcion.
  */
 function prepararMigracion() {
+  assertOwner_();
   var result = prepareMigrationStructure_();
   console.log(JSON.stringify(result, null, 2));
   return result;
@@ -213,6 +230,7 @@ function prepararMigracion() {
  * No modifica ninguna columna original ni intenta resolver relaciones.
  */
 function poblarIdentificadores() {
+  assertOwner_();
   var result = migrateTechnicalIdentifiers_();
   console.log(JSON.stringify(result, null, 2));
   return result;
@@ -223,6 +241,7 @@ function poblarIdentificadores() {
  * Los textos originales y las relaciones no resueltas permanecen intactos.
  */
 function poblarRelacionesExactas() {
+  assertOwner_();
   var result = migrateExactRelations_();
   console.log(JSON.stringify(result, null, 2));
   return result;

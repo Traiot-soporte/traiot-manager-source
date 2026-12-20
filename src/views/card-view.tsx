@@ -6,6 +6,7 @@ import { useRepository } from '@/data/use-repository'
 import { useNearViewport } from '@/lib/use-near-viewport'
 import type { CellValue } from '@/schema'
 import { CellDisplay } from '@/views/cell-display'
+import { hasCrmCommentHistory } from '@/lib/crm-comments'
 import { RowCrmCommentButton } from '@/views/crm-comment-actions'
 import { RowCommunicationScheduler } from '@/views/row-communication-scheduler'
 import type { CollectionViewProps } from '@/views/types'
@@ -64,8 +65,8 @@ export function CardView({ basePath, rows, table }: CollectionViewProps) {
               <div className="flex items-start justify-between gap-4 border-b border-black/5 pb-4">
                 <h2 className="text-lg font-black text-ink-950">{getRowTitle(table, row)}</h2>
                 <div className="flex shrink-0 gap-2">
-                  {table.name === 'Gestion Clientes' && <RowCommunicationScheduler row={row} table={table} />}
-                  {table.name === 'Gestion Clientes' && <RowCrmCommentButton row={row} />}
+                  {hasCrmCommentHistory(table.name) && <RowCommunicationScheduler row={row} table={table} />}
+                  {hasCrmCommentHistory(table.name) && <RowCrmCommentButton row={row} table={table.name} />}
                   {deletion.available && (
                     <button
                       aria-label={'Eliminar ' + getRowTitle(table, row)}

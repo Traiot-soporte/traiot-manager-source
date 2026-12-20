@@ -5,6 +5,7 @@ import { Navigate } from 'react-router'
 import { ModuleHeader } from '@/components/module-header'
 import { useRepository } from '@/data/use-repository'
 import { CommunicationList } from '@/views/communication-list'
+import { groupCommunicationsByDay } from '@/views/communication-utils'
 
 export function CommunicationCenterPage() {
   const repository = useRepository()
@@ -27,6 +28,7 @@ export function CommunicationCenterPage() {
   const history = (communications.data ?? [])
     .filter((item) => item.status === 'ENVIADO' || item.status === 'REALIZADO' || item.status === 'CANCELADO')
     .sort((left, right) => right.scheduledAt.localeCompare(left.scheduledAt))
+  const activeGroups = groupCommunicationsByDay(active, communications.dataUpdatedAt)
   const dueCount = active.filter((item) => new Date(item.scheduledAt).getTime() <= communications.dataUpdatedAt).length
 
   return (
@@ -50,12 +52,24 @@ export function CommunicationCenterPage() {
             </div>
             {dueCount > 0 && <span className="rounded-full bg-amber-100 px-3 py-1.5 text-[10px] font-black text-amber-800">{dueCount} POR ATENDER</span>}
           </div>
-          <CommunicationList communications={active} emptyText="No tienes comunicaciones pendientes. Prográmalas desde Clientes o Seguimiento Clientes." referenceTime={communications.dataUpdatedAt} />
+          {activeGroups.length === 0
+            ? <CommunicationList communications={[]} emptyText="No tienes comunicaciones pendientes. Prográmalas desde Clientes o Seguimiento Clientes." />
+            : <div className="space-y-5">
+              {activeGroups.map((group) => (
+                <div key={group.key}>
+                  <h3 className={'mb-2 flex items-center gap-2 text-xs font-black uppercase tracking-[0.14em] ' + (group.overdue ? 'text-red-700' : 'text-ink-800/60')}>
+                    {group.label}
+                    <span className={'rounded-full px-2 py-0.5 text-[10px] ' + (group.overdue ? 'bg-red-100 text-red-700' : 'bg-black/5 text-ink-800/55')}>{group.items.length}</span>
+                  </h3>
+                  <CommunicationList communications={group.items} referenceTime={communications.dataUpdatedAt} showProfileLink />
+                </div>
+              ))}
+            </div>}
         </section>
         <section>
           <p className="text-[10px] font-black uppercase tracking-[0.2em] text-ink-800/40">Historial</p>
           <h2 className="mb-3 mt-1 text-xl font-black text-ink-950">Enviadas, realizadas y canceladas</h2>
-          <CommunicationList communications={history} compact emptyText="Todavía no hay comunicaciones cerradas." referenceTime={communications.dataUpdatedAt} />
+          <CommunicationList communications={history} compact emptyText="Todavía no hay comunicaciones cerradas." referenceTime={communications.dataUpdatedAt} showProfileLink />
         </section>
       </>}
     </div>

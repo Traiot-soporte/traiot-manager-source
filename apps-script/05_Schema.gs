@@ -2249,7 +2249,8 @@ var TRAIOT_SCHEMA_TABLES = Object.freeze([
       "ESTATUS",
       "Etapa_CRM",
       "Fecha_conversion",
-      "Convertido_por"
+      "Convertido_por",
+      "Comentarios"
     ],
     "columns": [
       {
@@ -2478,6 +2479,20 @@ var TRAIOT_SCHEMA_TABLES = Object.freeze([
         "hidden": false,
         "sensitive": false,
         "readOnly": true,
+        "hasFormula": false,
+        "values": [],
+        "syncTo": "",
+        "refTable": ""
+      },
+      {
+        "name": "Comentarios",
+        "sourceHeader": "Comentarios",
+        "origin": "migration",
+        "type": "LongText",
+        "required": false,
+        "hidden": false,
+        "sensitive": false,
+        "readOnly": false,
         "hasFormula": false,
         "values": [],
         "syncTo": "",

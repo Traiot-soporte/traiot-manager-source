@@ -1,6 +1,51 @@
 import { describe, expect, it } from 'vitest'
 
-import { callHref, emailHref, mapHref, normalizeWhatsAppPhone, phoneHrefs, visitHref, whatsappHref } from '@/views/communication-utils'
+import {
+  callHref,
+  communicationProfilePath,
+  emailHref,
+  groupCommunicationsByDay,
+  isTaskChannel,
+  mapHref,
+  normalizeWhatsAppPhone,
+  phoneHrefs,
+  visitHref,
+  whatsappHref,
+} from '@/views/communication-utils'
+
+describe('agenda ordenada por horario', () => {
+  it('agrupa atrasadas, hoy, mañana y días siguientes en orden de hora', () => {
+    // 19 dic 2026, 12:00 en Ciudad de México.
+    const now = new Date('2026-12-19T18:00:00.000Z').getTime()
+    const item = (id: string, scheduledAt: string) => ({ id, scheduledAt })
+    const groups = groupCommunicationsByDay([
+      item('pasado-mañana', '2026-12-21T16:00:00.000Z'),
+      item('hoy-tarde', '2026-12-19T23:00:00.000Z'),
+      item('ayer', '2026-12-18T17:00:00.000Z'),
+      item('hoy-mañana', '2026-12-19T15:00:00.000Z'),
+      item('mañana', '2026-12-20T15:00:00.000Z'),
+      item('roto', 'sin fecha'),
+      item('antier', '2026-12-17T17:00:00.000Z'),
+    ], now)
+
+    expect(groups.map((group) => [group.label, group.items.map((entry) => entry.id)])).toEqual([
+      ['Atrasadas', ['antier', 'ayer']],
+      ['Hoy', ['hoy-mañana', 'hoy-tarde']],
+      ['Mañana', ['mañana']],
+      ['Lunes, 21 de diciembre', ['pasado-mañana']],
+      ['Sin fecha', ['roto']],
+    ])
+    expect(groups[0]?.overdue).toBe(true)
+  })
+
+  it('enlaza el perfil del prospecto o cliente y reconoce el seguimiento como tarea', () => {
+    expect(communicationProfilePath({ entityTable: 'Gestion Clientes', entityUuid: 'abc' })).toBe('/tablas/Gestion%20Clientes/abc')
+    expect(communicationProfilePath({ entityTable: 'CLIENTES', entityUuid: 'xyz' })).toBe('/tablas/CLIENTES/xyz')
+    expect(communicationProfilePath({ entityTable: 'Reuniones', entityUuid: 'm1' })).toBeUndefined()
+    expect(isTaskChannel('SEGUIMIENTO')).toBe(true)
+    expect(isTaskChannel('WHATSAPP')).toBe(false)
+  })
+})
 
 describe('acciones de comunicación', () => {
   it('abre llamadas externas y ubicaciones sin aceptar protocolos peligrosos', () => {

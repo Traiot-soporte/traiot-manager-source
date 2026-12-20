@@ -423,6 +423,26 @@ describe('CRUD de Apps Script', () => {
     )).toBe(false)
   })
 
+  it('permite comentarios acumulativos en Clientes', () => {
+    const { applyCrmContactCompatibility_, isApiCrmCommentOnlyMutation_ } = loadCrudSandbox()
+    const table = { name: 'CLIENTES', columns: [] }
+
+    expect(isApiCrmCommentOnlyMutation_(table, { Comentarios: 'Pidió cotización' })).toBe(true)
+    expect(isApiCrmCommentOnlyMutation_(table, { Comentarios: 'x', 'RAZON SOCIAL': 'Otra' })).toBe(false)
+
+    const record: Record<string, unknown> = { 'ID CLIENTE': 'C-1', Comentarios: 'Pidió cotización' }
+    applyCrmContactCompatibility_(
+      table,
+      record,
+      { Comentarios: 'Primer contacto' },
+      false,
+      '2026-12-19T18:30:00.000Z',
+      { name: 'Ana Ventas', email: 'ana@example.com' },
+    )
+    expect(record.Comentarios).toMatch(/^Primer contacto\n\n\[19\/12\/2026 12:30 · Ana Ventas\]\nPidió cotización$/)
+    expect(record).not.toHaveProperty('ID_CRM')
+  })
+
   it('recupera el nombre desplazado a Creado y restaura la fecha de creación', () => {
     const { repairCrmContactCreatedFields_ } = loadCrudSandbox()
     const headers = ['Nombre', 'Última actualización en', 'Creado']

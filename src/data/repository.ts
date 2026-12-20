@@ -73,7 +73,7 @@ export interface RolePermissionSyncResult {
   readonly invalidUsers: readonly string[]
 }
 
-export type CommunicationChannel = 'EMAIL' | 'WHATSAPP' | 'LLAMADA' | 'VISITA'
+export type CommunicationChannel = 'EMAIL' | 'WHATSAPP' | 'LLAMADA' | 'VISITA' | 'SEGUIMIENTO'
 export type CommunicationEntityTable = 'CLIENTES' | 'Gestion Clientes' | 'Reuniones'
 export type CommunicationStatus = 'PROGRAMADO' | 'ABIERTO' | 'ENVIADO' | 'REALIZADO' | 'CANCELADO'
 
@@ -97,6 +97,19 @@ export interface ScheduledCommunication {
   readonly cancellationReason?: string
   readonly cancelledByName?: string
   readonly cancelledByEmail?: string
+}
+
+/** Actividad del equipo para el calendario empresarial: sin mensaje ni destinatario. */
+export interface CalendarCommunication {
+  readonly communicationUuid: string
+  readonly entityTable: CommunicationEntityTable
+  readonly entityUuid: string
+  readonly entityTitle: string
+  readonly channel: CommunicationChannel
+  readonly scheduledAt: string
+  readonly status: CommunicationStatus
+  readonly ownerUuid: string
+  readonly ownerName: string
 }
 
 export interface CreateCommunicationInput {
@@ -216,6 +229,7 @@ export interface Repository {
   listCompanyMeetings(): Promise<readonly CompanyMeeting[]>
   createCompanyMeeting(input: CreateCompanyMeetingInput): Promise<CreateCompanyMeetingResult>
   listCommunications(): Promise<readonly ScheduledCommunication[]>
+  listCalendarCommunications(): Promise<readonly CalendarCommunication[]>
   createCommunication(input: CreateCommunicationInput): Promise<ScheduledCommunication>
   updateCommunicationStatus(
     communicationUuid: string,

@@ -140,6 +140,10 @@ function apiRequest(request) {
     return listScheduledCommunications_(user);
   }
 
+  if (action === 'communication-calendar') {
+    return listCommunicationCalendar_(user);
+  }
+
   if (action === 'communication-create') {
     return createScheduledCommunication_(
       user,
@@ -718,6 +722,7 @@ function ensureCrmCalendarStorage_(spreadsheet, force) {
 }
 
 function migrarCalendariosCrm() {
+  assertOwner_();
   return ensureCrmCalendarStorage_(openConfiguredSpreadsheet_(), true);
 }
 
