@@ -162,6 +162,22 @@ function apiRequest(request) {
     );
   }
 
+  if (action === 'telegram-status') {
+    return getTelegramLinkStatus_(user);
+  }
+
+  if (action === 'telegram-link-start') {
+    return startTelegramLink_(user);
+  }
+
+  if (action === 'telegram-link-check') {
+    return checkTelegramLink_(user);
+  }
+
+  if (action === 'telegram-unlink') {
+    return unlinkTelegram_(user);
+  }
+
   if (action === 'summaries') {
     return buildApiSummaries_(user);
   }

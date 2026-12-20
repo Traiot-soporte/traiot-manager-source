@@ -21,6 +21,8 @@ import type {
   MeetingParticipant,
   Repository,
   ScheduledCommunication,
+  TelegramLinkStart,
+  TelegramLinkStatus,
   UpdateRowInput,
 } from '@/data/repository'
 
@@ -70,6 +72,33 @@ export class MockRepository implements Repository {
         ),
       )
     }
+  }
+
+  #telegramLinkPending = false
+  #telegramLinked = false
+
+  async getTelegramStatus(): Promise<TelegramLinkStatus> {
+    return { configured: true, linked: this.#telegramLinked, botUsername: 'TraiotDemoBot' }
+  }
+
+  async startTelegramLink(): Promise<TelegramLinkStart> {
+    this.#telegramLinkPending = true
+    return {
+      url: 'https://t.me/TraiotDemoBot?start=demo',
+      expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
+    }
+  }
+
+  async checkTelegramLink(): Promise<TelegramLinkStatus> {
+    // En la demostracion, verificar equivale a haber presionado Iniciar en el bot.
+    if (this.#telegramLinkPending) this.#telegramLinked = true
+    this.#telegramLinkPending = false
+    return await this.getTelegramStatus()
+  }
+
+  async unlinkTelegram(): Promise<TelegramLinkStatus> {
+    this.#telegramLinked = false
+    return await this.getTelegramStatus()
   }
 
   async getCurrentUser(): Promise<UserContext> {

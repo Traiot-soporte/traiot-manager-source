@@ -24,6 +24,8 @@ import type {
   RolePermissionSyncResult,
   ScheduledCommunication,
   CommunicationStatus,
+  TelegramLinkStart,
+  TelegramLinkStatus,
   UpdateRowInput,
 } from '@/data/repository'
 import type { RowData, TableSummary, UserContext } from '@/schema'
@@ -214,6 +216,22 @@ export class AppsScriptRepository implements Repository {
       cancellationReason,
       mutationId: this.#createMutationId(),
     }) as ScheduledCommunication
+  }
+
+  async getTelegramStatus(): Promise<TelegramLinkStatus> {
+    return await this.#authenticatedCall({ action: 'telegram-status' }) as TelegramLinkStatus
+  }
+
+  async startTelegramLink(): Promise<TelegramLinkStart> {
+    return await this.#authenticatedCall({ action: 'telegram-link-start' }) as TelegramLinkStart
+  }
+
+  async checkTelegramLink(): Promise<TelegramLinkStatus> {
+    return await this.#authenticatedCall({ action: 'telegram-link-check' }) as TelegramLinkStatus
+  }
+
+  async unlinkTelegram(): Promise<TelegramLinkStatus> {
+    return await this.#authenticatedCall({ action: 'telegram-unlink' }) as TelegramLinkStatus
   }
 
   async getCurrentUser(): Promise<UserContext> {

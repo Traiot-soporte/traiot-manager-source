@@ -7,6 +7,7 @@ import { Link } from 'react-router'
 import { getCommunicationReminderSummary } from '@/components/communication-reminder'
 import { NotificationPermissionButton } from '@/components/activity-alerts-panel'
 import { CommunicationChannelIcon } from '@/components/communication-channel-icon'
+import { TelegramLinkButton } from '@/components/telegram-link-button'
 import type { ScheduledCommunication } from '@/data/repository'
 import { useRepository } from '@/data/use-repository'
 import { communicationProfilePath } from '@/views/communication-utils'
@@ -136,6 +137,7 @@ export function CommunicationReminderButton() {
               Ahí podrás abrir, confirmar, cancelar y revisar todo el historial.
             </p>
             <NotificationPermissionButton />
+            <TelegramLinkButton />
           </footer>
         </div>,
         document.body,

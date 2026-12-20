@@ -162,6 +162,17 @@ export interface CreateCompanyMeetingResult {
   readonly whatsappInvitations: number
 }
 
+export interface TelegramLinkStatus {
+  readonly configured: boolean
+  readonly linked: boolean
+  readonly botUsername: string
+}
+
+export interface TelegramLinkStart {
+  readonly url: string
+  readonly expiresAt: string
+}
+
 export type DashboardSection = 'inventory' | 'crm' | 'engineering' | 'technical'
 
 export interface DashboardOverview {
@@ -236,6 +247,10 @@ export interface Repository {
     status: Extract<CommunicationStatus, 'ABIERTO' | 'ENVIADO' | 'REALIZADO' | 'CANCELADO'>,
     cancellationReason?: string,
   ): Promise<ScheduledCommunication>
+  getTelegramStatus(): Promise<TelegramLinkStatus>
+  startTelegramLink(): Promise<TelegramLinkStart>
+  checkTelegramLink(): Promise<TelegramLinkStatus>
+  unlinkTelegram(): Promise<TelegramLinkStatus>
   getCurrentUser(): Promise<UserContext>
   getDashboardOverview(): Promise<DashboardOverview>
   getSummaries(): Promise<readonly TableSummary[]>
